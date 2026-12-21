@@ -1,0 +1,80 @@
+{
+  "name": "dropwheel",
+  "productName": "DropWheel",
+  "version": "0.1.0",
+  "description": "A floating radial menu for files: drag a file onto the wheel to convert, compress, crop, add a backdrop or zip it.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "local.dropwheel",
+    "productName": "DropWheel",
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/sharp/**",
+      "node_modules/@img/**",
+      "node_modules/koffi/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAppleEventsUsageDescription": "DropWheel reads the files you selected in Finder so the wheel can work on them."
+      }
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "publish": null,
+    "afterPack": "build/adhoc-sign.js"
+  },
+  "dependencies": {
+    "heic-convert": "^2.1.0",
+    "koffi": "^3.5.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6",
+    "yazl": "^3.3.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true,
+    "electron-winstaller@5.4.0": true
+  },
+  "author": "DropWheel"
+}

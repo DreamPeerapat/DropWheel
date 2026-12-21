@@ -1,0 +1,68 @@
+:root{
+  --disc:#141416; --ring:rgba(255,255,255,.06);
+  --petal:#232327; --petal-in:#1c1c20; --petal-line:rgba(255,255,255,.05);
+  --text:#f3f2ef; --muted:#8d8c89; --accent:#ff7448; --on-accent:#1a120e;
+  --hub:#1b1b1f; --hub-line:rgba(255,255,255,.09);
+  --shadow:0 18px 40px rgba(0,0,0,.45);
+  --font:"Segoe UI Variable Text","Segoe UI","SF Pro Text",-apple-system,system-ui,sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --disc:#fbfaf7; --ring:rgba(20,16,10,.06);
+    --petal:#efebe4; --petal-in:#f5f2ed; --petal-line:rgba(20,16,10,.05);
+    --text:#1d1b18; --muted:#7c7871; --accent:#f2602f; --on-accent:#fff;
+    --hub:#ffffff; --hub-line:rgba(20,16,10,.08);
+    --shadow:0 18px 40px rgba(40,30,20,.22);
+  }
+}
+html,body{margin:0;width:420px;height:420px;background:transparent;overflow:hidden;user-select:none;font-family:var(--font)}
+#wrap{position:relative;width:420px;height:420px;opacity:0;transform:scale(.9);
+  transition:opacity .14s ease-out,transform .22s cubic-bezier(.2,.9,.25,1.15)}
+body.open #wrap{opacity:1;transform:none}
+
+svg#svg{position:absolute;inset:0;overflow:visible}
+.disc{fill:var(--disc);filter:drop-shadow(0 14px 22px rgba(0,0,0,.35))}
+.disc-ring{fill:none;stroke:var(--ring);stroke-width:1}
+
+/* กลีบ: fill + stroke สีเดียวกัน + มุมมน = กลีบโค้งมน */
+.seg{transform-box:view-box;transform-origin:210px 210px;
+  transition:transform .16s cubic-bezier(.2,.9,.25,1.2),opacity .18s ease-out;opacity:0}
+body.open .seg{opacity:1}
+.seg > path{fill:var(--petal);stroke:var(--petal);stroke-width:12;stroke-linejoin:round;transition:fill .1s,stroke .1s}
+.seg.inner > path{fill:var(--petal-in);stroke:var(--petal-in)}
+.seg text{fill:var(--text);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:var(--font)}
+.seg .fmt{font-size:14px;font-weight:600;letter-spacing:.04em}
+.seg .lbl{font-size:11px;font-weight:500;fill:var(--muted)}
+.seg .ico path{fill:none;stroke:var(--text);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.seg.hot{transform:scale(1.045)}
+.seg.hot > path{fill:var(--accent);stroke:var(--accent)}
+.seg.hot text,.seg.hot .lbl{fill:var(--on-accent)}
+.seg.hot .ico path{stroke:var(--on-accent)}
+
+#center{position:absolute;left:146px;top:146px;width:128px;height:128px;border-radius:50%;border:0;padding:12px;
+  background:var(--hub);color:var(--text);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;text-align:center;cursor:default;box-shadow:inset 0 0 0 1px var(--hub-line),0 6px 18px rgba(0,0,0,.25);
+  transition:box-shadow .15s,background-color .15s}
+#center:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#glyph{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:2px}
+#title{font-size:13.5px;font-weight:600;line-height:1.25}
+#sub{font-size:11px;color:var(--muted);line-height:1.3;max-width:104px}
+body.idle #center{cursor:pointer}
+body.idle #center:hover{box-shadow:inset 0 0 0 1px var(--accent),0 6px 18px rgba(0,0,0,.25)}
+body.done #center{cursor:pointer;box-shadow:inset 0 0 0 2px var(--accent),0 6px 18px rgba(0,0,0,.25)}
+body.done #glyph{stroke:var(--accent)}
+body.error #glyph{stroke:#e5533d}
+body.busy #glyph{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){#wrap,.seg{transition:none}body.busy #glyph{animation:none}}
+
+/* รูปย่อของไฟล์ที่เลือก แทนไอคอนชนิดไฟล์ */
+#thumb{display:none;width:48px;height:36px;border-radius:8px;object-fit:cover;margin-bottom:3px;box-shadow:0 0 0 1px var(--hub-line)}
+body.has-thumb #thumb{display:block}
+body.has-thumb #glyph{display:none}
+body.done #thumb,body.busy #thumb,body.error #thumb{display:none}
+body.done #glyph,body.busy #glyph,body.error #glyph{display:block}
+#title{max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* probe: มองไม่เห็น แต่ alpha ไม่เป็นศูนย์ เพื่อให้ Windows ส่ง drag เข้าหน้าต่างนี้ */
+body.probe{background:rgba(0,0,0,.01)}

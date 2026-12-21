@@ -1,0 +1,199 @@
+// DropWheel — วงกลมลอย ลากไฟล์มาวางเพื่อแปลง/แก้ (Windows + macOS)
+// เปิดวงกลมได้ 3 ทาง: คลิกขวาค้างแล้วลาก · คีย์ลัด Ctrl/Cmd+Shift+Space (ใช้ไฟล์ที่เลือกอยู่) · คลิกไอคอนที่ถาด
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, dialog } = require('electron')
+const path = require('path')
+const sharp = require('sharp')
+const fs = require('fs/promises')
+const ops = require('./ops')
+const native = require('./native')
+
+const WHEEL = 420
+const SHORTCUT = 'CommandOrControl+Shift+Space'
+const SHORTCUT_LABEL = process.platform === 'darwin' ? '⌘⇧Space' : 'Ctrl+Shift+Space'
+const PRELOAD = path.join(__dirname, 'preload.js')
+const isMac = process.platform === 'darwin'
+
+let wheel = null
+let tray = null
+let gestureOn = native.available()
+const editors = new Map() // webContents.id → { mode, file }
+
+if (!app.requestSingleInstanceLock()) app.quit()
+
+const overlay = {
+  frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
+  fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false,
+  backgroundColor: '#00000000', webPreferences: { preload: PRELOAD },
+}
+
+// ---------- วงกลม ----------
+function createWheel() {
+  wheel = new BrowserWindow({ ...overlay, width: WHEEL, height: WHEEL })
+  wheel.setAlwaysOnTop(true, 'pop-up-menu')
+  wheel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  wheel.loadFile(path.join(__dirname, 'wheel', 'wheel.html'))
+  wheel.on('blur', () => wheel.webContents.send('wheel:blur'))
+}
+
+// via: 'gesture' (คลิกขวาค้างแล้วลาก) | 'key' (คีย์ลัด/ถาด)
+let origin = { x: 0, y: 0 }
+function showWheel(via, at = screen.getCursorScreenPoint(), fg = native.foreground()) {
+  const wa = screen.getDisplayNearestPoint(at).workArea
+  const x = Math.round(Math.min(Math.max(at.x - WHEEL / 2, wa.x), wa.x + wa.width - WHEEL))
+  const y = Math.round(Math.min(Math.max(at.y - WHEEL / 2, wa.y), wa.y + wa.height - WHEEL))
+  origin = { x, y }
+  wheel.setBounds({ x, y, width: WHEEL, height: WHEEL })
+  wheel.webContents.send('wheel:open', { via })
+  if (via === 'gesture') wheel.showInactive() // ไม่แย่งโฟกัส การลากไฟล์จะได้ไม่หลุด
+  else { wheel.show(); wheel.focus(); sendSelection(fg) }
+}
+
+// ไฟล์ที่เลือกอยู่ใน Explorer/Finder → ส่งให้วงกลมพร้อมรูปย่อ
+let selSeq = 0
+async function sendSelection(fg) {
+  const seq = ++selSeq
+  const paths = await native.selection(fg)
+  if (seq !== selSeq || !paths.length || !wheel.isVisible()) return
+  wheel.webContents.send('wheel:files', await describe(paths))
+}
+async function statKind(p) {
+  const st = await fs.stat(p).catch(() => null)
+  return { kind: st?.isDirectory() ? 'folder' : ops.kindOf(p), size: st?.size || 0 }
+}
+async function describe(paths) {
+  const files = await Promise.all(paths.map(async (p) => ({
+    path: p, name: path.basename(p), ...await statKind(p),
+  })))
+  if (files[0].kind === 'image') files[0].thumb = await ops.thumb(files[0].path).catch(() => null)
+  return files
+}
+
+// ---------- คลิกขวาค้างแล้วลาก = เปิดวงกลม ----------
+// อ่านปุ่มขวา + ตำแหน่งเมาส์ทุก 30 ms: กดขวาแล้วลากเกิน 24 px → วางหน้าต่างโปร่งใส (probe) ตรงจุดที่กด
+// วงกลมจะแสดงก็ต่อเมื่อมีไฟล์ถูกลากเข้ามาจริง (dragenter) — คลิกขวาลากบนพื้นที่ว่างจึงไม่มีอะไรขึ้น
+// ระหว่างยังกดค้าง ส่งตำแหน่งเมาส์ให้วงกลม (ใช้ชี้กลีบ) · ปล่อยปุ่ม = เลือก
+const GESTURE = { minMove: 24 }
+let press = null // { x, y, fg, open }
+function pollGesture() {
+  if (!gestureOn || !wheel) return
+  const down = native.rightDown()
+  const p = screen.getCursorScreenPoint()
+  if (down && !press) {
+    press = { x: p.x, y: p.y, fg: native.foreground(), open: false }
+    return
+  }
+  if (!press) return
+  if (down) {
+    if (!press.open && Math.hypot(p.x - press.x, p.y - press.y) >= GESTURE.minMove && !wheel.isVisible()) {
+      press.open = true
+      showWheel('gesture', { x: press.x, y: press.y }, press.fg)
+    }
+    if (press.open) wheel.webContents.send('wheel:pointer', { x: p.x - origin.x, y: p.y - origin.y })
+    return
+  }
+  if (press.open) wheel.webContents.send('wheel:release', { x: p.x - origin.x, y: p.y - origin.y })
+  press = null
+}
+
+// ---------- หน้าต่างแก้ภาพ (ครอป / ใส่พื้นหลัง) ----------
+// หน้าต่างแก้ภาพ: 80% ของจอที่เมาส์อยู่ (อย่างน้อย 820×680)
+function editorSize() {
+  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+  return { width: Math.max(820, Math.round(wa.width * 0.8)), height: Math.max(680, Math.round(wa.height * 0.85)) }
+}
+
+function openEditor(mode, file) {
+  const win = new BrowserWindow({
+    ...editorSize(), minWidth: 640, minHeight: 540, backgroundColor: '#1b1b1d', autoHideMenuBar: true,
+    title: mode === 'crop' ? 'Crop' : 'Backdrop', webPreferences: { preload: PRELOAD },
+  })
+  const id = win.webContents.id
+  editors.set(id, { mode, file })
+  win.on('closed', () => editors.delete(id))
+  win.loadFile(path.join(__dirname, 'editor', 'editor.html'), { query: { mode } })
+}
+
+// ---------- IPC ----------
+ipcMain.on('wheel:hide', () => wheel.hide())
+ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p) })
+
+ipcMain.handle('wheel:pick', async () => {
+  const r = await dialog.showOpenDialog(wheel, { properties: ['openFile', 'multiSelections'] }) // โฟลเดอร์: เลือกใน Explorer แล้วลากขวา/คีย์ลัด
+  if (r.canceled) return []
+  return describe(r.filePaths)
+})
+
+ipcMain.handle('wheel:run', async (_e, { op, target, paths }) => {
+  try {
+    if (!Array.isArray(paths) || !paths.length) throw new Error('No files')
+    if (op === 'crop' || op === 'bg') {
+      if (ops.kindOf(paths[0]) !== 'image') throw new Error('Images only')
+      openEditor(op, paths[0])
+      return { ok: true, editor: true }
+    }
+    const outputs = await ops.run({ op, target, paths })
+    const sum = async (list) => (await Promise.all(list.map((p) => fs.stat(p).then((s) => s.size, () => 0)))).reduce((a, b) => a + b, 0)
+    return { ok: true, outputs, before: await sum(paths), after: await sum(outputs) }
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) }
+  }
+})
+
+ipcMain.handle('editor:load', async (e) => {
+  const job = editors.get(e.sender.id)
+  if (!job) throw new Error('File not found')
+  return ops.previewData(job.file)
+})
+ipcMain.handle('editor:crop', async (e, rect) => {
+  const job = editors.get(e.sender.id)
+  return ops.cropTo(job.file, rect)
+})
+ipcMain.handle('editor:saveBg', async (e, bytes) => {
+  const job = editors.get(e.sender.id)
+  return ops.saveBg(job.file, bytes)
+})
+
+// ---------- ถาด ----------
+async function trayIcon() {
+  const size = 32
+  const color = isMac ? '#000' : '#fff'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="12.5" fill="none" stroke="${color}" stroke-width="3"/>
+    <circle cx="16" cy="16" r="4.5" fill="${color}"/></svg>`
+  const png = await sharp(Buffer.from(svg)).png().toBuffer()
+  const img = nativeImage.createFromBuffer(png, { scaleFactor: 2 })
+  if (isMac) img.setTemplateImage(true)
+  return img
+}
+function buildTrayMenu() {
+  if (!tray) return
+  const login = app.getLoginItemSettings().openAtLogin
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `Open wheel   ${SHORTCUT_LABEL}`, click: () => showWheel('key') },
+    { type: 'separator' },
+    { label: 'Right-drag to open', type: 'checkbox', checked: gestureOn, enabled: native.available(), click: (i) => { gestureOn = i.checked } },
+    { label: 'Launch at login', type: 'checkbox', checked: login, click: (i) => { app.setLoginItemSettings({ openAtLogin: i.checked }); buildTrayMenu() } },
+    { type: 'separator' },
+    { label: 'Quit DropWheel', click: () => app.quit() },
+  ]))
+}
+
+app.whenReady().then(async () => {
+  if (isMac && app.dock) app.dock.hide()
+  createWheel()
+  setInterval(pollGesture, 30)
+  tray = new Tray(await trayIcon())
+  tray.setToolTip('DropWheel')
+  buildTrayMenu()
+  if (!isMac) tray.on('click', () => showWheel('key'))
+  if (!globalShortcut.register(SHORTCUT, () => (wheel.isVisible() ? wheel.hide() : showWheel('key')))) {
+    console.warn(`Shortcut ${SHORTCUT_LABEL} is already used by another app`)
+  }
+  // ใช้ตอนพัฒนา: DW_DEV=crop|bg|wheel และ DW_DEV_FILE=<ไฟล์ภาพ>
+  if (process.env.DW_DEV === 'wheel') setTimeout(() => showWheel('key'), 600)
+  else if (process.env.DW_DEV && process.env.DW_DEV_FILE) openEditor(process.env.DW_DEV, process.env.DW_DEV_FILE)
+})
+
+app.on('second-instance', () => showWheel('key'))
+app.on('window-all-closed', () => { /* อยู่ที่ถาด ไม่ปิดแอป */ })
+app.on('will-quit', () => globalShortcut.unregisterAll())

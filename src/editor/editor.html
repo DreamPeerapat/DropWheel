@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>DropWheel</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header>
+    <h1 id="h">Crop</h1>
+    <span id="file" class="muted"></span>
+  </header>
+  <main>
+    <div id="stage"><canvas id="cv"></canvas></div>
+    <aside id="panel"></aside>
+  </main>
+  <footer>
+    <span id="status" class="muted" role="status"></span>
+    <div class="actions">
+      <button id="reset" type="button" class="ghost">Reset</button>
+      <button id="save" type="button" class="primary">Save copy</button>
+    </div>
+  </footer>
+  <script src="editor.js"></script>
+</body></html>
