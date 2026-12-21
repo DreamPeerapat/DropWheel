@@ -39,3 +39,9 @@ a.link{color:var(--text);text-decoration:underline;cursor:pointer}
 }
 .chip{background:var(--chip)}
 h1{font-weight:600}
+
+/* สวอตช์พื้นหลังเบลอ = รูปย่อของภาพเองแบบเบลอ */
+.sw-blur{position:relative;overflow:hidden;padding:0}
+.sw-blur span{position:absolute;inset:-4px;background:center/cover no-repeat;filter:blur(3px)}
+.sub{display:flex;flex-direction:column;gap:16px}
+.sub[hidden]{display:none}

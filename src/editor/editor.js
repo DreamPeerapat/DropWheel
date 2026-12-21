@@ -219,13 +219,14 @@ function setupCrop() {
 }
 
 // ======================= ใส่พื้นหลัง =======================
+// 'blur' = ใช้ภาพตัวเองขยายเต็มกรอบแล้วเบลอเป็นพื้นหลัง
 const BGS = [
-  '#ffffff', '#f1ede6', '#e6ddd0', '#d8e2ea', '#dde6d6', '#1c1c1e',
+  'blur', '#ffffff', '#f1ede6', '#e6ddd0', '#d8e2ea', '#dde6d6', '#1c1c1e',
   ['#f6d365', '#fda085'], ['#a1c4fd', '#c2e9fb'], ['#fbc2eb', '#a6c1ee'],
   ['#84fab0', '#8fd3f4'], ['#ff9a9e', '#fecfef'], ['#30cfd0', '#330867'],
 ]
 const BG_RATIOS = [[0, 'Fit'], [1, '1:1'], [4 / 3, '4:3'], [16 / 9, '16:9'], [9 / 16, '9:16']]
-const DEF = { bg: 6, pad: 10, radius: 3, shadow: 40, ratio: 0 }
+const DEF = { bg: 0, pad: 10, radius: 3, shadow: 40, ratio: 0, blur: 5, dim: 10 }
 let opt = { ...DEF }
 
 function compose(target, scale) {
@@ -242,7 +243,22 @@ function compose(target, scale) {
   const c = target.getContext('2d')
   c.setTransform(scale, 0, 0, scale, 0, 0)
   const bg = BGS[opt.bg]
-  if (Array.isArray(bg)) {
+  if (bg === 'blur') {
+    // วาดในพิกเซลจริง (ไม่พึ่ง transform) ขยายภาพเกินขอบเท่ารัศมีเบลอ ขอบจะได้ไม่จางเป็นโปร่งใส
+    const tw = target.width
+    const th = target.height
+    const r = (opt.blur / 100) * Math.max(tw, th)
+    const k = Math.max((tw + 4 * r) / W, (th + 4 * r) / H)
+    c.save()
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.fillStyle = '#808080'
+    c.fillRect(0, 0, tw, th)
+    c.filter = r > 0 ? `blur(${r}px)` : 'none'
+    c.drawImage(img, (tw - W * k) / 2, (th - H * k) / 2, W * k, H * k)
+    c.filter = 'none'
+    if (opt.dim) { c.fillStyle = `rgba(0,0,0,${opt.dim / 100})`; c.fillRect(0, 0, tw, th) }
+    c.restore()
+  } else if (Array.isArray(bg)) {
     const g = c.createLinearGradient(0, 0, cw, ch)
     g.addColorStop(0, bg[0])
     g.addColorStop(1, bg[1])
@@ -250,7 +266,7 @@ function compose(target, scale) {
   } else {
     c.fillStyle = bg
   }
-  c.fillRect(0, 0, cw, ch)
+  if (bg !== 'blur') c.fillRect(0, 0, cw, ch)
   const x = (cw - W) / 2
   const y = (ch - H) / 2
   const rr = (opt.radius / 100) * Math.min(W, H)
@@ -293,13 +309,23 @@ function setupBg() {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'sw'
-    b.style.background = Array.isArray(bg) ? `linear-gradient(135deg, ${bg[0]}, ${bg[1]})` : bg
-    b.setAttribute('aria-label', `Background ${i + 1}`)
+    if (bg === 'blur') {
+      b.classList.add('sw-blur')
+      const t = document.createElement('span')
+      t.style.backgroundImage = `url(${img.src})`
+      b.appendChild(t)
+      b.setAttribute('aria-label', 'Blurred photo')
+      b.title = 'Blurred photo'
+    } else {
+      b.style.background = Array.isArray(bg) ? `linear-gradient(135deg, ${bg[0]}, ${bg[1]})` : bg
+      b.setAttribute('aria-label', `Background ${i + 1}`)
+    }
     b.setAttribute('aria-pressed', String(i === opt.bg))
     b.onclick = () => {
       box.querySelectorAll('.sw').forEach((s) => s.setAttribute('aria-pressed', 'false'))
       b.setAttribute('aria-pressed', 'true')
       opt.bg = i
+      blurBox.hidden = bg !== 'blur'
       drawBg()
     }
     box.appendChild(b)
@@ -310,7 +336,15 @@ function setupBg() {
     slider('Shadow', 0, 100, opt.shadow, '%', (v) => { opt.shadow = v; drawBg() }),
   ]
   const ratioChips = () => chips('Aspect ratio', BG_RATIOS, opt.ratio, (r) => { opt.ratio = r; drawBg() })
-  panel.append(g, ...sliders(), ratioChips())
+  // ตัวปรับของพื้นหลังเบลอ แสดงเฉพาะตอนเลือกแบบเบลอ
+  const blurBox = document.createElement('div')
+  blurBox.className = 'sub'
+  blurBox.hidden = BGS[opt.bg] !== 'blur'
+  blurBox.append(
+    slider('Blur', 0, 15, opt.blur, '', (v) => { opt.blur = v; drawBg() }),
+    slider('Darken', 0, 60, opt.dim, '%', (v) => { opt.dim = v; drawBg() }),
+  )
+  panel.append(g, blurBox, ...sliders(), ratioChips())
 
   $('reset').onclick = () => {
     opt = { ...DEF }

@@ -336,6 +336,7 @@ function useFiles(files) {
 }
 
 dw.on('wheel:open', ({ via }) => {
+  $('wrap').classList.remove('frost')
   for (const k of Object.keys(st.timers)) clearTimer(k)
   Object.assign(st, { via, dropped: false, dragging: false, kind: null, count: 0, files: null, hot: null, last: null, rings: { inner: [], outer: [] } })
   draw()
@@ -346,6 +347,14 @@ dw.on('wheel:open', ({ via }) => {
     document.body.className = 'probe'
     later('probe', 600, hide)
   } else { say('Drop a file', 'or click to choose', 'drop'); $('center').focus() }
+})
+// พื้นกระจกฝ้าจาก main (ภาพหน้าจอใต้วงกลม)
+dw.on('wheel:frost', ({ url, left, top, w, h }) => {
+  const im = $('frostImg')
+  im.onload = () => $('wrap').classList.add('frost')
+  // #frost อยู่ที่ (10,10) ในหน้าต่าง → เลื่อนภาพกลับ
+  Object.assign(im.style, { left: `${left - 10}px`, top: `${top - 10}px`, width: `${w}px`, height: `${h}px` })
+  im.src = url
 })
 // ไฟล์ที่เลือกอยู่ใน Explorer/Finder (มาถึงหลังเปิดวงไม่กี่ร้อย ms)
 dw.on('wheel:files', (files) => {

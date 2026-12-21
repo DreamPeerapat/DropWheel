@@ -1,6 +1,6 @@
 // DropWheel — วงกลมลอย ลากไฟล์มาวางเพื่อแปลง/แก้ (Windows + macOS)
 // เปิดวงกลมได้ 3 ทาง: คลิกขวาค้างแล้วลาก · คีย์ลัด Ctrl/Cmd+Shift+Space (ใช้ไฟล์ที่เลือกอยู่) · คลิกไอคอนที่ถาด
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, dialog } = require('electron')
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, dialog, desktopCapturer } = require('electron')
 const path = require('path')
 const sharp = require('sharp')
 const fs = require('fs/promises')
@@ -16,6 +16,8 @@ const isMac = process.platform === 'darwin'
 let wheel = null
 let tray = null
 let gestureOn = native.available()
+// พื้นวงกลมแบบกระจกฝ้า: macOS ต้องขอสิทธิ์บันทึกหน้าจอ จึงเปิดเฉพาะ Windows
+let frostOn = !isMac
 const editors = new Map() // webContents.id → { mode, file }
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -44,8 +46,38 @@ function showWheel(via, at = screen.getCursorScreenPoint(), fg = native.foregrou
   origin = { x, y }
   wheel.setBounds({ x, y, width: WHEEL, height: WHEEL })
   wheel.webContents.send('wheel:open', { via })
-  if (via === 'gesture') wheel.showInactive() // ไม่แย่งโฟกัส การลากไฟล์จะได้ไม่หลุด
-  else { wheel.show(); wheel.focus(); sendSelection(fg) }
+  const cap = frostOn ? captureBehind(x, y) : Promise.resolve()
+  if (via === 'gesture') wheel.showInactive() // ตอนนี้ยังโปร่งใส (probe) ไม่แย่งโฟกัส การลากไฟล์จะได้ไม่หลุด
+  else {
+    // ถ่ายพื้นหลังให้เสร็จก่อนค่อยแสดง ไม่งั้นภาพจะติดวงกลมเอง (รอไม่เกิน 250 ms)
+    Promise.race([cap, new Promise((r) => setTimeout(r, 250))]).then(() => { wheel.show(); wheel.focus() })
+    sendSelection(fg)
+  }
+}
+
+// ถ่ายภาพหน้าจอส่วนที่อยู่ใต้วงกลม (เผื่อขอบ FROST_PAD) ให้วงกลมเบลอเป็นพื้นแบบกระจกฝ้า
+// ถ่ายตอนหน้าต่างยังมองไม่เห็น (probe โปร่งใส / ก่อน fade-in) ภาพจึงไม่มีวงกลมเองติดมา · ใช้ ~90 ms
+const FROST_PAD = 40
+let frostSeq = 0
+async function captureBehind(x, y) {
+  const seq = ++frostSeq
+  try {
+    const d = screen.getDisplayNearestPoint({ x: x + WHEEL / 2, y: y + WHEEL / 2 })
+    const sf = d.scaleFactor
+    const src = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * sf), height: Math.round(d.size.height * sf) } })
+    const s = src.find((q) => q.display_id === String(d.id)) || (src.length === 1 ? src[0] : null)
+    if (!s || seq !== frostSeq) return
+    const size = s.thumbnail.getSize()
+    const rx = Math.max(0, Math.round((x - d.bounds.x - FROST_PAD) * sf))
+    const ry = Math.max(0, Math.round((y - d.bounds.y - FROST_PAD) * sf))
+    const box = Math.round((WHEEL + 2 * FROST_PAD) * sf)
+    const crop = s.thumbnail.crop({ x: rx, y: ry, width: Math.min(box, size.width - rx), height: Math.min(box, size.height - ry) })
+    // ตำแหน่งของภาพเทียบกับหน้าต่าง (หน่วย CSS px) — ชิดขอบจอแล้วภาพอาจถูกตัด
+    const left = rx / sf - (x - d.bounds.x)
+    const top = ry / sf - (y - d.bounds.y)
+    if (process.env.DW_DEV) console.log('[frost] sent', Math.round(crop.getSize().width), 'px')
+    wheel.webContents.send('wheel:frost', { url: `data:image/jpeg;base64,${crop.resize({ width: Math.round(crop.getSize().width / sf / 2) }).toJPEG(80).toString('base64')}`, left, top, w: crop.getSize().width / sf, h: crop.getSize().height / sf })
+  } catch (e) { if (process.env.DW_DEV) console.log('[frost] failed', e.message) /* ไม่มีพื้นเบลอก็ใช้พื้นทึบตามเดิม */ }
 }
 
 // ไฟล์ที่เลือกอยู่ใน Explorer/Finder → ส่งให้วงกลมพร้อมรูปย่อ
@@ -172,6 +204,7 @@ function buildTrayMenu() {
     { label: `Open wheel   ${SHORTCUT_LABEL}`, click: () => showWheel('key') },
     { type: 'separator' },
     { label: 'Right-drag to open', type: 'checkbox', checked: gestureOn, enabled: native.available(), click: (i) => { gestureOn = i.checked } },
+    { label: 'Frosted glass background', type: 'checkbox', checked: frostOn, visible: !isMac, click: (i) => { frostOn = i.checked } },
     { label: 'Launch at login', type: 'checkbox', checked: login, click: (i) => { app.setLoginItemSettings({ openAtLogin: i.checked }); buildTrayMenu() } },
     { type: 'separator' },
     { label: 'Quit DropWheel', click: () => app.quit() },

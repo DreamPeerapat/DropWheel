@@ -53,13 +53,14 @@ DropWheel lives in the tray (Windows, bottom-right) or the menu bar (macOS). The
 | Anything else, folders, or a mix | – | Zip |
 
 - **Compress**: smaller file, same format. **Clean**: removes location and camera data. **Half**: 50 % size.
-- **Crop** and **Backdrop** open an editor window (one image at a time).
+- **Crop** and **Backdrop** open an editor window (one image at a time). Backdrop offers solid colours, gradients, or a blurred copy of the photo itself (adjust Blur and Darken).
 - **Zip**: one item → `name.zip`; several items or folders → `Archive.zip` next to the first one.
 - HEIC can be read but not written; HEIC results are saved as JPG.
 
 ### Tray menu
 
 - **Right-drag to open**: turn the right-drag gesture on or off.
+- **Frosted glass background** (Windows): the wheel shows a blurred view of what is behind it. Turn off for a solid wheel.
 - **Launch at login**.
 - **Quit DropWheel**.
 
