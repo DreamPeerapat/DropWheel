@@ -43,10 +43,11 @@ const SETS = {
     inner: [['split', null, 'Split', 'One file per page']],
   },
   text: { outer: [['convert', 'pdf', 'PDF']], inner: [] },
+  office: { outer: [['convert', 'pdf', 'PDF']], inner: [] }, // Word / PowerPoint / Excel
 }
 const MERGE = ['merge', null, 'Merge', 'Combine into one PDF']
 const ZIP = ['zip', null, 'Zip', 'Pack into one .zip']
-const KIND = { image: 'Image', pdf: 'PDF', text: 'Text', other: 'File', folder: 'Folder', mixed: 'Mixed files' }
+const KIND = { image: 'Image', pdf: 'PDF', text: 'Text', office: 'Document', other: 'File', folder: 'Folder', mixed: 'Mixed files' }
 
 const $ = (id) => document.getElementById(id)
 const svg = $('svg')
@@ -105,6 +106,7 @@ function kindFromMime(t) {
   if (!t) return 'image' // HEIC บางเครื่องไม่มี MIME — เดาว่าเป็นรูป แล้ว main ตรวจจากนามสกุลอีกที
   if (t.startsWith('image/')) return 'image'
   if (t === 'application/pdf') return 'pdf'
+  if (/officedocument|msword|ms-excel|ms-powerpoint|opendocument\.(text|spreadsheet|presentation)|rtf/.test(t)) return 'office'
   if (t.startsWith('text/') || t === 'application/json') return 'text'
   return 'other'
 }

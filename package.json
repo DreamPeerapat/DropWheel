@@ -1,7 +1,7 @@
 {
   "name": "dropwheel",
   "productName": "DropWheel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A floating radial menu for files: drag a file onto the wheel to convert, compress, crop, add a backdrop or zip it.",
   "main": "src/main.js",
   "private": true,

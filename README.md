@@ -49,6 +49,7 @@ DropWheel lives in the tray (Windows, bottom-right) or the menu bar (macOS). The
 | An image (JPG, PNG, WEBP, AVIF, TIFF, GIF, HEIC) | JPG · PNG · WEBP · AVIF · TIFF · PDF | Compress · Clean · Half · Crop · Backdrop · Zip |
 | A PDF | PNG · JPG (one per page) · TXT | Split · Zip |
 | A text file (TXT, MD, CSV, JSON, HTML) | PDF | Zip |
+| Word, PowerPoint, Excel (DOC/DOCX/RTF/ODT, PPT/PPTX/ODP, XLS/XLSX/ODS) | PDF | Zip |
 | Several images / PDFs | (each file) | Merge into one PDF · Zip |
 | Anything else, folders, or a mix | – | Zip |
 
@@ -56,6 +57,7 @@ DropWheel lives in the tray (Windows, bottom-right) or the menu bar (macOS). The
 - **Crop** and **Backdrop** open an editor window (one image at a time). Backdrop offers solid colours, gradients, or a blurred copy of the photo itself (adjust Blur and Darken).
 - **Zip**: one item → `name.zip`; several items or folders → `Archive.zip` next to the first one.
 - HEIC can be read but not written; HEIC results are saved as JPG.
+- **Office → PDF** uses Microsoft Word / PowerPoint / Excel if installed (the PDF looks exactly as in Office), otherwise LibreOffice. Without either, the wheel says which one to install. Each file takes a few seconds. On macOS, allow DropWheel to control the Office app the first time.
 
 ### Tray menu
 
@@ -74,6 +76,7 @@ npm start                                     # run
 npx electron test/smoke.js <empty folder>     # conversion tests
 npx electron test/lock.js  <empty folder>     # files are not left locked
 npx electron test/zip.js   <empty folder>     # zip
+npx electron test/office.js <empty folder>    # Word/PowerPoint/Excel → PDF (needs Office, Windows)
 ```
 
 Installers are built by GitHub Actions (`.github/workflows/release.yml`): push a tag such as `v0.2.0` and the Windows `.exe` and both macOS `.dmg` files are attached to a new Release. To build locally: `npx electron-builder --win` on Windows, `npx electron-builder --mac` on a Mac.
@@ -90,5 +93,6 @@ Installers are built by GitHub Actions (`.github/workflows/release.yml`): push a
    - คลิกขวาค้าง **บนไฟล์** แล้วลาก วงกลมขึ้นตรงจุดที่กด ลากไปปล่อยบนช่องที่ต้องการ (Windows) ถ้าคลิกขวาบนพื้นที่ว่างจะไม่มีวงกลมขึ้น
    - เลือกไฟล์ไว้ แล้วกด Ctrl+Shift+Space (Mac: ⌘⇧Space) แล้วคลิกช่องที่ต้องการ
    - คลิกไอคอนที่ถาด แล้วลากไฟล์มาวาง หรือคลิกกลางวงเพื่อเลือกไฟล์
-4. **วงนอก** = แปลงชนิดไฟล์ · **วงใน** = เครื่องมือ (บีบขนาด, ลบข้อมูลตำแหน่ง/กล้อง, ย่อครึ่ง, ครอป, ใส่พื้นหลัง, แยก/รวม PDF, Zip)
-5. ไฟล์ที่ได้จะอยู่ข้างไฟล์เดิมเสมอ ไม่ทับไฟล์เดิม เสร็จแล้วคลิกกลางวงเพื่อเปิดโฟลเดอร์
+4. ไฟล์ Word, PowerPoint, Excel แปลงเป็น PDF ได้ (ใช้ Office ในเครื่อง ถ้าไม่มีใช้ LibreOffice)
+5. **วงนอก** = แปลงชนิดไฟล์ · **วงใน** = เครื่องมือ (บีบขนาด, ลบข้อมูลตำแหน่ง/กล้อง, ย่อครึ่ง, ครอป, ใส่พื้นหลัง, แยก/รวม PDF, Zip)
+6. ไฟล์ที่ได้จะอยู่ข้างไฟล์เดิมเสมอ ไม่ทับไฟล์เดิม เสร็จแล้วคลิกกลางวงเพื่อเปิดโฟลเดอร์

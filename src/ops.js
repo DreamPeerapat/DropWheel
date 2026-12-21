@@ -5,6 +5,7 @@ const os = require('os')
 const path = require('path')
 const sharp = require('sharp')
 const { PDFDocument } = require('pdf-lib')
+const office = require('./office')
 
 const IMG = ['.jpg', '.jpeg', '.png', '.webp', '.avif', '.tif', '.tiff', '.gif', '.heic', '.heif']
 const TEXT = ['.txt', '.md', '.csv', '.log', '.json', '.html', '.htm']
@@ -15,6 +16,7 @@ function kindOf(p) {
   if (IMG.includes(e)) return 'image'
   if (e === '.pdf') return 'pdf'
   if (TEXT.includes(e)) return 'text'
+  if (office.isOffice(p)) return 'office'
   return 'other'
 }
 
@@ -269,6 +271,7 @@ async function run({ op, target, paths }) {
       if (k === 'image') outs.push(...await convertImage(p, target))
       else if (k === 'pdf') outs.push(...await pdfTo(p, target))
       else if (k === 'text' && target === 'pdf') outs.push(...await textToPdf(p))
+      else if (k === 'office' && target === 'pdf') outs.push(await office.toPdf(p, await outPath(p, '', '.pdf')))
       else throw new Error(`${path.basename(p)} can't be converted to ${target.toUpperCase()}`)
     } else if (op === 'compress') { need(p, 'image'); outs.push(...await compressImage(p)) }
     else if (op === 'clean') { need(p, 'image'); outs.push(...await cleanImage(p)) }

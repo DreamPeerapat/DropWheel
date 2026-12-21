@@ -28,14 +28,15 @@ svg#svg{position:absolute;inset:0;overflow:visible}
 .seg{transform-box:view-box;transform-origin:210px 210px;
   transition:transform .16s cubic-bezier(.2,.9,.25,1.2),opacity .18s ease-out;opacity:0}
 body.open .seg{opacity:1}
-.seg > path{fill:var(--petal);stroke:var(--petal);stroke-width:12;stroke-linejoin:round;transition:fill .1s,stroke .1s}
-.seg.inner > path{fill:var(--petal-in);stroke:var(--petal-in)}
+/* opacity ทั้งชิ้น (ไม่ใช้สีโปร่งแสง) — เติม+เส้นรวมกันก่อนจาง กลีบจึงไม่มีขอบซ้อนสีเข้ม */
+.seg > path{fill:var(--petal);stroke:var(--petal);stroke-width:12;stroke-linejoin:round;opacity:var(--petal-a,1);transition:fill .1s,stroke .1s,opacity .1s}
+.seg.inner > path{fill:var(--petal-in);stroke:var(--petal-in);opacity:var(--petal-in-a,1)}
 .seg text{fill:var(--text);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:var(--font)}
 .seg .fmt{font-size:14px;font-weight:600;letter-spacing:.04em}
 .seg .lbl{font-size:11px;font-weight:500;fill:var(--muted)}
 .seg .ico path{fill:none;stroke:var(--text);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .seg.hot{transform:scale(1.045)}
-.seg.hot > path{fill:var(--accent);stroke:var(--accent)}
+.seg.hot > path{fill:var(--accent);stroke:var(--accent);opacity:1}
 .seg.hot text,.seg.hot .lbl{fill:var(--on-accent)}
 .seg.hot .ico path{stroke:var(--on-accent)}
 
@@ -71,11 +72,20 @@ body.probe{background:rgba(0,0,0,.01)}
 #frost{position:absolute;left:10px;top:10px;width:400px;height:400px;border-radius:50%;overflow:hidden;opacity:0;transition:opacity .18s ease-out}
 #frostImg{position:absolute;display:block;filter:blur(22px) saturate(1.6);transform:scale(1.02)}
 #wrap.frost #frost{opacity:1}
+/* กระจกฝ้า: แผ่นกลีบขาวบาง ๆ สม่ำเสมอ · สีทึบมีแค่กลีบที่ชี้อยู่ */
 #wrap.frost{
-  --disc:rgba(22,22,26,.58); --petal:rgba(255,255,255,.09); --petal-in:rgba(255,255,255,.055); --hub:rgba(18,18,22,.55);
+  --disc:rgba(14,14,18,.46); --ring:rgba(255,255,255,.16);
+  --petal:#fff; --petal-in:#fff; --petal-a:.10; --petal-in-a:.065;
+  --hub:rgba(12,12,16,.55); --hub-line:rgba(255,255,255,.16);
+  --text:#fff; --muted:rgba(255,255,255,.72);
 }
 @media (prefers-color-scheme: light){
-  #wrap.frost{ --disc:rgba(250,249,246,.55); --petal:rgba(255,255,255,.55); --petal-in:rgba(255,255,255,.4); --hub:rgba(255,255,255,.7); }
+  #wrap.frost{
+    --disc:rgba(255,255,255,.42); --ring:rgba(255,255,255,.7);
+    --petal-a:.62; --petal-in-a:.42;
+    --hub:rgba(255,255,255,.82); --hub-line:rgba(20,16,10,.10);
+    --text:#1d1b18; --muted:#4f4b45;
+  }
 }
 #wrap.frost .disc{filter:none}
-#wrap.frost #center{backdrop-filter:blur(6px)}
+
