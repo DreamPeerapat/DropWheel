@@ -72,19 +72,17 @@ body.probe{background:rgba(0,0,0,.01)}
 #frost{position:absolute;left:10px;top:10px;width:400px;height:400px;border-radius:50%;overflow:hidden;opacity:0;transition:opacity .18s ease-out}
 #frostImg{position:absolute;display:block;filter:blur(22px) saturate(1.6);transform:scale(1.02)}
 #wrap.frost #frost{opacity:1}
-/* กระจกฝ้า: แผ่นกลีบขาวบาง ๆ สม่ำเสมอ · สีทึบมีแค่กลีบที่ชี้อยู่ */
+/* กระจกฝ้า: เบลอเฉพาะพื้นวง (เห็นตามร่องกลีบและขอบ) · กลีบและแผ่นกลางทึบ อ่านง่ายบนทุกพื้นหลัง */
 #wrap.frost{
-  --disc:rgba(14,14,18,.46); --ring:rgba(255,255,255,.16);
-  --petal:#fff; --petal-in:#fff; --petal-a:.10; --petal-in-a:.065;
-  --hub:rgba(12,12,16,.55); --hub-line:rgba(255,255,255,.16);
-  --text:#fff; --muted:rgba(255,255,255,.72);
+  --disc:rgba(14,14,18,.38); --ring:rgba(255,255,255,.16);
+  --petal:#2a2a2f; --petal-in:#222227; --petal-a:1; --petal-in-a:1;
+  --hub:#1a1a1e; --hub-line:rgba(255,255,255,.12);
 }
 @media (prefers-color-scheme: light){
   #wrap.frost{
-    --disc:rgba(255,255,255,.42); --ring:rgba(255,255,255,.7);
-    --petal-a:.62; --petal-in-a:.42;
-    --hub:rgba(255,255,255,.82); --hub-line:rgba(20,16,10,.10);
-    --text:#1d1b18; --muted:#4f4b45;
+    --disc:rgba(255,255,255,.35); --ring:rgba(255,255,255,.7);
+    --petal:#f6f4f0; --petal-in:#ece8e1;
+    --hub:#ffffff; --hub-line:rgba(20,16,10,.10);
   }
 }
 #wrap.frost .disc{filter:none}
