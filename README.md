@@ -10,13 +10,15 @@ Get the latest build from **[Releases](../../releases/latest)**.
 
 | Computer | File |
 |---|---|
-| Windows 10 / 11 | `DropWheel-x.y.z-win-x64.exe` |
+| Windows 10 / 11 | `DropWheel-x.y.z-win-x64.exe` (installer) |
+| Windows 11 with **Smart App Control** on | `DropWheel-x.y.z-win-x64-portable.zip` |
 | Mac with Apple chip (M1–M4) | `DropWheel-x.y.z-mac-arm64.dmg` |
 | Mac with Intel chip | `DropWheel-x.y.z-mac-x64.dmg` |
 
 The app is not signed with a paid certificate, so the system warns on first launch:
 
 - **Windows:** "Windows protected your PC" → **More info** → **Run anyway**. Then follow the installer.
+- **Windows with Smart App Control:** SAC blocks the installer and has no "Run anyway". Use the **portable zip** instead: extract the whole folder (e.g. to `Documents\DropWheel`) and run `DropWheel.exe`. It runs the unmodified Electron runtime, which SAC allows. To update, quit from the tray and replace the folder.
 - **macOS:** open the `.dmg`, drag DropWheel to Applications. If macOS says the app "is damaged" or "can't be opened", open Terminal and run:
   ```
   xattr -cr /Applications/DropWheel.app
@@ -86,6 +88,7 @@ Installers are built by GitHub Actions (`.github/workflows/release.yml`): push a
 ## วิธีใช้ (ภาษาไทย)
 
 1. ดาวน์โหลดไฟล์ติดตั้งจากหน้า **Releases**: Windows ใช้ `.exe`, Mac ชิป Apple ใช้ `mac-arm64.dmg`, Mac ชิป Intel ใช้ `mac-x64.dmg`
+   - ถ้า Windows เปิด **Smart App Control** ไว้ (บล็อก .exe และไม่มีปุ่ม Run anyway) ให้โหลด `win-x64-portable.zip` แตกไฟล์ทั้งโฟลเดอร์ไว้ที่เดียว (เช่น Documents\DropWheel) แล้วเปิด `DropWheel.exe`
 2. ตอนเปิดครั้งแรก ระบบจะเตือนเพราะแอปไม่มีใบรับรองแบบเสียเงิน
    - Windows: กด **More info** แล้วกด **Run anyway**
    - Mac: ถ้าขึ้นว่าแอปเสีย ให้รัน `xattr -cr /Applications/DropWheel.app` ใน Terminal แล้วเปิดใหม่

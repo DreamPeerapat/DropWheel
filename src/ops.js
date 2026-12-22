@@ -148,7 +148,14 @@ let worker = null
 let workerReady = null
 let seq = 0
 const pending = new Map()
+// ปิดหน้าต่าง pdf.js เมื่อว่าง 60 วิ (คืน RAM ~60 MB) · งานถัดไปเปิดใหม่เอง
+let workerIdle = null
+function workerDone() {
+  clearTimeout(workerIdle)
+  workerIdle = setTimeout(() => { if (!pending.size && worker && !worker.isDestroyed()) { worker.destroy(); worker = null } }, 60000)
+}
 function ensureWorker() {
+  clearTimeout(workerIdle)
   if (worker && !worker.isDestroyed()) return workerReady
   worker = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, 'preload.js') } })
   workerReady = new Promise((resolve) => ipcMain.once('worker:ready', resolve))
@@ -159,6 +166,7 @@ ipcMain.on('worker:done', (_e, id, err, result) => {
   const job = pending.get(id)
   if (!job) return
   pending.delete(id)
+  if (!pending.size) workerDone()
   if (err) job.reject(new Error(err))
   else job.resolve(result)
 })

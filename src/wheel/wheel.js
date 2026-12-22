@@ -295,11 +295,14 @@ document.addEventListener('dragover', (e) => {
   hover(e.clientX, e.clientY)
 })
 document.addEventListener('dragleave', () => {
-  // ออกนอกหน้าต่าง (ไม่ใช่แค่ย้ายระหว่าง element) → รอสักครู่แล้วปิด
-  later('leave', 350, () => { if (st.phase === 'ready' || st.phase === 'error') hide() })
+  // ยังกดปุ่มขวาค้าง (เปิดด้วยการลากขวา): ไม่ปิดเอง ให้ตอนปล่อยปุ่มตัดสิน
+  if (st.held) return
+  // ออกนอกหน้าต่าง (ไม่ใช่แค่ย้ายระหว่าง element) → รอสักครู่แล้วปิด · เครื่องช้า dragover มาห่าง จึงรอ 800 ms
+  later('leave', 800, () => { if (st.phase === 'ready' || st.phase === 'error') hide() })
 })
 document.addEventListener('drop', (e) => {
   e.preventDefault()
+  clearTimer('release')
   st.dragging = false
   st.dropped = true
   const h = hitAt(e.clientX, e.clientY)
@@ -340,14 +343,15 @@ function useFiles(files) {
 dw.on('wheel:open', ({ via }) => {
   $('wrap').classList.remove('frost')
   for (const k of Object.keys(st.timers)) clearTimer(k)
-  Object.assign(st, { via, dropped: false, dragging: false, kind: null, count: 0, files: null, hot: null, last: null, rings: { inner: [], outer: [] } })
+  Object.assign(st, { via, held: via === 'gesture', dropped: false, dragging: false, kind: null, count: 0, files: null, hot: null, last: null, rings: { inner: [], outer: [] } })
   draw()
   setPhase('idle')
   if (via === 'gesture') {
-    // ยังไม่แสดง: รอ dragenter (= กำลังลากไฟล์จริง) ไม่มาภายใน 600 ms → ปิดเงียบ ๆ
+    // ยังไม่แสดง: รอ dragenter (= กำลังลากไฟล์จริง) จนกว่าจะปล่อยปุ่มขวา (wheel:release ปิดให้)
+    // เดิมจับเวลา 600 ms — เครื่องช้า dragenter มาไม่ทัน วงจึงไม่ขึ้น · ตั้งเวลาไว้กันค้างเท่านั้น
     st.phase = 'probe'
     document.body.className = 'probe'
-    later('probe', 600, hide)
+    later('probe', 15000, hide)
   } else { say('Drop a file', 'or click to choose', 'drop'); $('center').focus() }
 })
 // พื้นกระจกฝ้าจาก main (ภาพหน้าจอใต้วงกลม)
@@ -366,8 +370,10 @@ dw.on('wheel:files', (files) => {
 // ระหว่างคลิกขวาค้าง: main ส่งตำแหน่งเมาส์มาให้ (หน้าต่างนี้ไม่ได้รับ mousemove เพราะแอปอื่นจับเมาส์อยู่)
 dw.on('wheel:pointer', ({ x, y }) => { if (!st.dragging) hover(x, y) })
 dw.on('wheel:release', ({ x, y }) => {
-  // ถ้าเป็นการลากไฟล์ด้วยปุ่มขวา drop จะมาก่อน/หลังเล็กน้อย → รอให้ drop จัดการ
-  later('release', 160, () => {
+  st.held = false
+  // ถ้าเป็นการลากไฟล์ด้วยปุ่มขวา drop จะมาก่อน/หลัง → รอให้ drop จัดการ
+  // กำลังลากไฟล์อยู่ (dragenter มาแล้ว) รอได้ถึง 1.2 วิ — เครื่องช้า drop มาช้า เดิมรอ 160 ms แล้วปิดไปก่อน
+  later('release', st.dragging ? 1200 : 160, () => {
     if (st.dropped || st.phase === 'busy' || st.phase === 'done') return
     if (st.phase === 'probe') return hide()
     const h = st.phase === 'ready' && st.files ? hitAt(x, y) : null

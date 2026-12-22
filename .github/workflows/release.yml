@@ -33,11 +33,15 @@ jobs:
       - run: npx electron-builder ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      # แบบพกพา (zip): ใช้ electron.exe ตัวจริงไม่แก้ไข — Smart App Control ไม่บล็อก
+      - if: runner.os == 'Windows'
+        run: node build/portable-win.js
       - uses: actions/upload-artifact@v4
         with:
           name: dropwheel-${{ matrix.os }}
           path: |
             dist/*.exe
+            dist/*-portable.zip
             dist/*.dmg
             dist/*-mac-*.zip
           if-no-files-found: error

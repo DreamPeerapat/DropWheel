@@ -2,6 +2,7 @@
 // เปิดวงกลมได้ 3 ทาง: คลิกขวาค้างแล้วลาก · คีย์ลัด Ctrl/Cmd+Shift+Space (ใช้ไฟล์ที่เลือกอยู่) · คลิกไอคอนที่ถาด
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, dialog, desktopCapturer } = require('electron')
 const path = require('path')
+const os = require('os')
 const sharp = require('sharp')
 const fs = require('fs/promises')
 const ops = require('./ops')
@@ -16,11 +17,15 @@ const isMac = process.platform === 'darwin'
 let wheel = null
 let tray = null
 let gestureOn = native.available()
+// เครื่องสเปกต่ำ (CPU ≤ 4 เธรด หรือ RAM < 8 GB): ปิดพื้นเบลอตั้งแต่เริ่ม (เปิดเองได้ที่ถาด)
+const lowEnd = os.cpus().length <= 4 || os.totalmem() < 7.5 * 1024 ** 3
 // พื้นวงกลมแบบกระจกฝ้า: macOS ต้องขอสิทธิ์บันทึกหน้าจอ จึงเปิดเฉพาะ Windows
-let frostOn = !isMac
+let frostOn = !isMac && !lowEnd
 const editors = new Map() // webContents.id → { mode, file }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+// มีตัวอื่นเปิดอยู่แล้ว → ส่งต่อให้ตัวนั้นเปิดวงกลม แล้วออกโดยไม่ทำอะไร
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) app.quit()
 
 const overlay = {
   frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
@@ -30,7 +35,8 @@ const overlay = {
 
 // ---------- วงกลม ----------
 function createWheel() {
-  wheel = new BrowserWindow({ ...overlay, width: WHEEL, height: WHEEL })
+  // backgroundThrottling ปิด: หน้าต่างซ่อนอยู่นานแล้วต้องตอบทันทีเมื่อเปิด (เครื่องช้าจะเห็นชัด)
+  wheel = new BrowserWindow({ ...overlay, width: WHEEL, height: WHEEL, webPreferences: { ...overlay.webPreferences, backgroundThrottling: false } })
   wheel.setAlwaysOnTop(true, 'pop-up-menu')
   wheel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   wheel.loadFile(path.join(__dirname, 'wheel', 'wheel.html'))
@@ -58,13 +64,19 @@ function showWheel(via, at = screen.getCursorScreenPoint(), fg = native.foregrou
 // ถ่ายภาพหน้าจอส่วนที่อยู่ใต้วงกลม (เผื่อขอบ FROST_PAD) ให้วงกลมเบลอเป็นพื้นแบบกระจกฝ้า
 // ถ่ายตอนหน้าต่างยังมองไม่เห็น (probe โปร่งใส / ก่อน fade-in) ภาพจึงไม่มีวงกลมเองติดมา · ใช้ ~90 ms
 const FROST_PAD = 40
+// ภาพจะถูกเบลอ 22px อยู่แล้ว ถ่ายแค่ 1/4 ของความละเอียดจอก็พอ (เบากว่าเต็มจอ ~16 เท่า)
+const FROST_SCALE = 0.25
 let frostSeq = 0
+let frostSlow = 0
 async function captureBehind(x, y) {
   const seq = ++frostSeq
+  const t0 = Date.now()
   try {
     const d = screen.getDisplayNearestPoint({ x: x + WHEEL / 2, y: y + WHEEL / 2 })
-    const sf = d.scaleFactor
+    const sf = d.scaleFactor * FROST_SCALE // พิกเซลภาพต่อ 1 หน่วยจอ
     const src = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * sf), height: Math.round(d.size.height * sf) } })
+    // ช้าเกิน 400 ms สองครั้ง = เครื่องไม่ไหว → ปิดพื้นเบลอ
+    if (Date.now() - t0 > 400 && ++frostSlow >= 2) { frostOn = false; buildTrayMenu() }
     const s = src.find((q) => q.display_id === String(d.id)) || (src.length === 1 ? src[0] : null)
     if (!s || seq !== frostSeq) return
     const size = s.thumbnail.getSize()
@@ -75,8 +87,8 @@ async function captureBehind(x, y) {
     // ตำแหน่งของภาพเทียบกับหน้าต่าง (หน่วย CSS px) — ชิดขอบจอแล้วภาพอาจถูกตัด
     const left = rx / sf - (x - d.bounds.x)
     const top = ry / sf - (y - d.bounds.y)
-    if (process.env.DW_DEV) console.log('[frost] sent', Math.round(crop.getSize().width), 'px')
-    wheel.webContents.send('wheel:frost', { url: `data:image/jpeg;base64,${crop.resize({ width: Math.round(crop.getSize().width / sf / 2) }).toJPEG(80).toString('base64')}`, left, top, w: crop.getSize().width / sf, h: crop.getSize().height / sf })
+    if (process.env.DW_DEV) console.log('[frost] sent', Math.round(crop.getSize().width), 'px in', Date.now() - t0, 'ms')
+    wheel.webContents.send('wheel:frost', { url: `data:image/jpeg;base64,${crop.toJPEG(80).toString('base64')}`, left, top, w: crop.getSize().width / sf, h: crop.getSize().height / sf })
   } catch (e) { if (process.env.DW_DEV) console.log('[frost] failed', e.message) /* ไม่มีพื้นเบลอก็ใช้พื้นทึบตามเดิม */ }
 }
 
@@ -109,6 +121,7 @@ let press = null // { x, y, fg, open }
 function pollGesture() {
   if (!gestureOn || !wheel) return
   const down = native.rightDown()
+  if (!down && !press) return // ว่างอยู่: อ่านแค่ปุ่ม ไม่ต้องอ่านตำแหน่งเมาส์
   const p = screen.getCursorScreenPoint()
   if (down && !press) {
     press = { x: p.x, y: p.y, fg: native.foreground(), open: false }
@@ -211,8 +224,24 @@ function buildTrayMenu() {
   ]))
 }
 
+// เปิดอัตโนมัติตอนเข้าเครื่องชี้ไปที่ตัวอื่น (เช่น ตัวติดตั้งเก่าที่ Smart App Control บล็อก) → ย้ายมาชี้ตัวนี้
+// Windows ใช้ชื่อเดียวกัน (electron.app.DropWheel) จึงเขียนทับได้เลย
+function fixLoginItem() {
+  if (isMac || !app.isPackaged) return
+  require('child_process').execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'electron.app.DropWheel'], { windowsHide: true }, (err, out) => {
+    if (err) return // ไม่ได้ตั้งให้เปิดตอนเข้าเครื่อง
+    const cur = String(out).match(/REG_SZ\s+"?([^"\r\n]+)/)?.[1]?.trim()
+    if (cur && cur.toLowerCase() !== process.execPath.toLowerCase()) {
+      app.setLoginItemSettings({ openAtLogin: true })
+      buildTrayMenu()
+    }
+  })
+}
+
 app.whenReady().then(async () => {
+  if (!gotLock) return
   if (isMac && app.dock) app.dock.hide()
+  fixLoginItem()
   createWheel()
   setInterval(pollGesture, 30)
   tray = new Tray(await trayIcon())
