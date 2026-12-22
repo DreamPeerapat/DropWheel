@@ -11,7 +11,11 @@ const pkg = require(path.join(root, 'package.json'))
 const name = `DropWheel-${pkg.version}-win-x64-portable`
 const out = path.join(root, 'dist', name)
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist')
-if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) throw new Error('Run npm install on Windows first (electron.exe not found)')
+// บาง environment (เช่น GitHub Actions) npm ci ไม่ได้โหลดตัว Electron มา → สั่งสคริปต์ติดตั้งของ electron เอง
+if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
+  execFileSync(process.execPath, [path.join(root, 'node_modules', 'electron', 'install.js')], { cwd: path.join(root, 'node_modules', 'electron'), stdio: 'inherit' })
+}
+if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) throw new Error('electron.exe not found (run npm install on Windows)')
 
 fs.rmSync(out, { recursive: true, force: true })
 fs.cpSync(electronDist, out, { recursive: true })
